@@ -17,15 +17,36 @@
             --tangerine: #F48C06;
             --amber: #FAA307;
             --gold: #FFBA08;
+
+            --pad: clamp(16px, 5vw, 50px);
+
+            /*Terminal Colors*/
+            --out-text: #e6e6e6;
+            --out-green: #5af78e;
+            --out-blue: #57c7ff;
+            --out-cyan: #9aedfe;
+            --out-magenta: #ff92d0;
+            --out-dim: #8b8f9a;
         }
-        * {
-            transition: 0.3s all ease;
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html {
+            color-scheme: dark;
+            -webkit-test-size-adjust: 100%;
         }
 
         body {
             margin: 0;
             padding: 0;
             background-color: var(--night);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            line-height: 1.5;
         }
 
         .header {
@@ -89,7 +110,7 @@
         }
 
         .simulator {
-            border: 1px var(--wine) solid;
+            border: 1px var(--maroon) solid;
             width: 90%;
             height: 500px;
             margin: 30px auto;
@@ -99,12 +120,105 @@
             background-color: rgb(71, 70, 70);
         }
 
-        p {
+        #footer {
             color: grey;
             margin: 0 auto;
             text-align: center;
         }
 
+        #simulator-btns,
+        #simulator-btns2 {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-around;
+            gap: 8px;
+            width: 100%;
+            padding: 10px;
+            background-color: var(--night);
+            border-bottom: 1px solid var(--wine);
+            position: relative;
+            z-index: 1;
+        }
+
+        #simulator-btns button,
+        #simulator-btns2 button {
+            flex: 1 1 110px;
+            min-height: 44px;
+            padding: 0 8px;
+            font-size: 0.9rem;
+            color: white;
+            background-color: var(--wine);
+            border: 1px solid var(--maroon);
+            transition: all 0.3s;
+            border-radius: 10px;
+        }
+
+        #simulator-btns button:hover,
+        #simulator-btns2 button:hover {
+            scale: 1.05;
+            cursor: pointer;
+            background-color: var(--maroon);
+        }
+
+        #simulator-btns button.active,
+        #simulator-btns2 button.active {
+            background-color: var(--crimson);
+            border-color: var(--gold);
+            color: white;
+            font-weight: bold;
+        }
+
+        #simulator-btns button:focus-visible,
+        #simulator-btns2 button:focus-visible {
+            outline: 3px solid var(--gold);
+            outline-offset: 2px;
+        }
+
+        #simulator-container{
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--night);
+            overflow: hidden;
+        }
+
+        #simulator-container #title {
+            margin: 0;
+            padding: 8px 14px;
+            background-color: var(--wine);
+            color: var(--gold);
+            font-weight: bold;
+            text-align: left;
+        }
+
+        #simulator-container #content {
+            flex: 1;
+            padding: 12px 14px;
+            min-height: 0;
+            margin: 0;
+            overflow: auto;
+            white-space: pre;
+            text-align: left;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            font-size: 13px;
+            line-height: 1.45;
+            font-variant-ligatures: none;
+            color: var(--out-text);
+        }
+
+        #content .r {color: var(--red);}
+        #content .g {color: var(--out-green);}
+        #content .y {color: var(--amber);}
+        #content .bl {color: var(--out-blue);}
+        #content .c {color: var(--out-cyan);}
+        #content .m {color: var(--out-magenta);}
+        #content .o {color: var(--burnt-orange);}
+        #content .dim {color: var(--out-dim);}
+        #content .gold {color: var(--gold);}
+        #content .b {font-weight: bold;}
 
     </style>
 </head>
@@ -118,11 +232,107 @@
         <button id="github" onclick="window.location='https://github.com/DeddCode31251/PortVex/'">View on Github</button>
     </div>
 
-    <div class="simulator"></div>
+    <div class="simulator">
+        <div id="simulator-btns">
+            <button onclick="TCP_Scan()">TCP Scan</button>
+            <button onclick="UDP_Scan()">UDP Scan</button>
+            <button onclick="Save_formats()">Save formats</button>
+            <button onclick="Fast_Mode()">Fast mode</button>
+            <button onclick="Slow_Mode()">Slow Mode</button>
+        </div>
+
+        <div id="simulator-btns2">
+            <button onclick="Full_Scan()">Full Scan</button>
+            <button onclick="Common_Scan()">Common Scan</button>
+            <button onclick="Custom_Scan()">Custom Scan</button>
+        </div>
+        <div id="simulator-container">
+            <p id="title">Full Scan</p>
+            <p id="content">Coming Soon...</p>
+        </div>
+    </div>
 
     <hr class="line">
     <p id="footer"> Only scan systems you own or have written permission to test. Made by Deadcode, MIT License</p>
 
+    <script>
+        const VERSION = '2.2.0';
+        const ART = String.raw`
 
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⡄⣄⣴⣦⣤⣄⣤⡄⣀⣠⡄⠀⠀⢀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣠⣂⣞⣿⣿⣿⣿⣿⣿⣿⣯⣿⣿⣿⣿⣿⣷⡐⣾⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣤⣀⣴⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⣿⣿⣿⣿⣿⣯⣿⣿⣿⣷⣷⡄⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢼⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⢿⡿⣿⣿⣿⣽⡿⠯⢿⣿⣿⣿⣿⣯⡆⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢺⣿⣿⣿⣿⣿⡟⠓⠉⠁⠀⠀⠀⣠⣿⣿⣗⡡⡉⠐⠨⢻⣿⣿⣿⣯⣆⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠤⡻⢹⣿⣿⣿⣯⡀⠀⠀⠀⠀⢐⢹⣿⣿⣿⣿⡏⠂⠀⠀⠀⢿⣿⣿⣿⣿⣧⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢻⣿⣿⣿⣿⣿⣾⣿⣶⣶⣔⡨⣾⣷⣻⣿⣻⣺⡃⠀⠀⠀⠀⠀⢹⣿⣿⣿⠂⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠺⣿⣽⣿⣻⣿⣿⣿⣿⣿⣿⣿⣿⣶⣷⣿⣿⣷⣿⣷⣶⣦⣶⣸⣿⣿⣟⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⡙⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⣿⣿⣿⣿⡿⣿⣷⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡻⣿⣳⣿⣿⣾⣿⣿⣿⣿⡟⠋⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠹⠟⠿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣟⣿⠏⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠉⠑⠙⠋⠏⠛⠛⠛⠓⠈⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀`;
+        const LOGO = String.raw`
+___           _   __     __ 
+| _ \___ _ _ _| |_ \ \   / /____ __
+|  _/ _ \ '_|_  _|  \ \ / / -_) \ /
+|_| \___/_|   |_|    \_/ \___/_\_\  v${VERSION}`;
+        const SUB = '  async TCP recon - use only on authorised\n targets';
+
+
+        const examples = {
+            'TCP-Scan': `python3 portvex.py -i 127.0.0.1 --scan-type tcp\n${Banner}\n 
+            [*] Target : 127.0.0.1
+        [*] Ports : 76 workers=100 timeout=2.0s retries=2
+
+        [-] No open ports found.
+
+        Scanned 76/76 ports in 0.01s open=0 closed=76 filtered=0`,
+        }
+        const simulator_title = document.getElemmentById('title');
+        const simulator_content = document.getElementById('content');
+
+        function TCP_Scan() {
+            simulator_content.innerHTML = examples['TCP-Scan'];
+            simulator_content.textContent = 'TCP Scan';
+        }
+        
+        function UDP_Scan() {
+            simulator_content.innerHTML = examples['TCP-Scan'];
+            simulator_content.textContent = 'TCP Scan';
+        }
+
+        function Save_formats() {
+            simulator_content.innerHTML = examples['TCP-Scan'];
+            simulator_content.textContent = 'TCP Scan';
+        }
+
+        function Fast_Mode() {
+            simulator_content.innerHTML = examples['TCP-Scan'];
+            simulator_content.textContent = 'TCP Scan';
+        }
+
+        function Slow_Mode() {
+            simulator_content.innerHTML = examples['TCP-Scan'];
+            simulator_content.textContent = 'TCP Scan';
+        }
+
+        function Full_Scan() {
+            simulator_content.innerHTML = examples['TCP-Scan'];
+            simulator_content.textContent = 'TCP Scan';
+        }
+
+        function Common_Scan() {
+            simulator_content.innerHTML = examples['TCP-Scan'];
+            simulator_content.textContent = 'TCP Scan';
+        }
+
+        function Custom_Scan() {
+            simulator_content.innerHTML = examples['TCP-Scan'];
+            simulator_content.textContent = 'TCP Scan';
+        }
+
+
+
+    </script>
 </body>
 </html>
