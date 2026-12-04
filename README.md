@@ -11,6 +11,7 @@ This project is developed as a student cybersecurity project, with a focus on bu
 **Playable Version:** `https://deddcode31251.github.io/PortVex/`
 
 **Current Version:** `2.2.0`
+**Tryhackme Link:**  `https://tryhackme.com/room/portvex`
 
 ---
 
