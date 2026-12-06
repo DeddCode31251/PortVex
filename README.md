@@ -398,7 +398,7 @@ Do not publicly disclose vulnerabilities before they have been responsibly revie
 
 ## Author
 
-**Deadcode**
+**Mark Richard**
 
 ---
 
