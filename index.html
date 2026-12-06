@@ -53,7 +53,6 @@
             color: white;
             text-align: left;
             margin-left: 50px;
-            font-size: 6vw;
             text-shadow: 0 0 2vw var(--wine);
         }
 
@@ -76,7 +75,6 @@
             color: black;
             width: 135px;
             height: 55px;
-            font-size: 1.8vw;
             border-radius: 10px;
         }
 
@@ -87,7 +85,7 @@
         }
 
         #download,#github {
-            font-size: 1.8vw;
+            font-size: 100%;
             width: 135px;
             height: 55px;
             border-radius: 10px;
@@ -114,6 +112,7 @@
             width: 90%;
             height: 500px;
             margin: 30px auto;
+            overflow: scroll;
         }
 
         .line {
@@ -182,7 +181,6 @@
             display: flex;
             flex-direction: column;
             background-color: var(--night);
-            overflow: hidden;
         }
 
         #simulator-container #title {
@@ -270,67 +268,71 @@
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⡙⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⣿⣿⣿⣿⡿⣿⣷⠀⠀⠀⠀⠀
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡻⣿⣳⣿⣿⣾⣿⣿⣿⣿⡟⠋⠀⠀⠀⠀⠀⠀⠀
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠹⠟⠿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣟⣿⠏⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
-⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠉⠑⠙⠋⠏⠛⠛⠛⠓⠈⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀`;
-        const LOGO = String.raw`
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠉⠑⠙⠋⠏⠛⠛⠛⠓⠈⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+`;
+
+const LOGO = String.raw`
 ___           _   __     __ 
 | _ \___ _ _ _| |_ \ \   / /____ __
 |  _/ _ \ '_|_  _|  \ \ / / -_) \ /
 |_| \___/_|   |_|    \_/ \___/_\_\  v${VERSION}`;
-        const SUB = '  async TCP recon - use only on authorised\n targets';
 
+        const SUB = '  async TCP recon - use only on authorised\n targets';
+        const Banner = `<span class="c">${ART}</span>\n<span class="bl b">${LOGO}</span>\n<span class="dim">${SUB}</span>`;
 
         const examples = {
-            'TCP-Scan': `python3 portvex.py -i 127.0.0.1 --scan-type tcp\n${Banner}\n 
-            [*] Target : 127.0.0.1
-        [*] Ports : 76 workers=100 timeout=2.0s retries=2
-
-        [-] No open ports found.
-
-        Scanned 76/76 ports in 0.01s open=0 closed=76 filtered=0`,
+            'TCP-Scan': `<span class="dim">$</span> <span class="g b">python3</span> portvex.py -i <span class="c">127.0.0.1</span>
+        ${Banner}
+        
+            `,
+            'UDP-Scan': ``,
+            'Save-formats': ``,
+            'Fast-mode': ``,
+            'Slow-mode': ``,
+            'Full-scan': ``,
+            'Common-scan': ``,
+            'Custom-scan': ``
         }
-        const simulator_title = document.getElemmentById('title');
+
+        const simulator_title = document.getElementById('title');
         const simulator_content = document.getElementById('content');
 
-        function TCP_Scan() {
-            simulator_content.innerHTML = examples['TCP-Scan'];
-            simulator_content.textContent = 'TCP Scan';
+        function showExample(title, key) {
+            simulator_title.textContent = title;
+            simulator_content.innerHTML = `<pre>${examples[key]}</pre>`
         }
-        
+
+        function TCP_Scan() {
+            showExample('TCP Scan', 'TCP-Scan');
+        }
+
         function UDP_Scan() {
-            simulator_content.innerHTML = examples['TCP-Scan'];
-            simulator_content.textContent = 'TCP Scan';
+            showExample('UDP Scan', 'TCP-Scan');
         }
 
         function Save_formats() {
-            simulator_content.innerHTML = examples['TCP-Scan'];
-            simulator_content.textContent = 'TCP Scan';
+            showExample('Save formats', 'TCP-Scan');
         }
 
         function Fast_Mode() {
-            simulator_content.innerHTML = examples['TCP-Scan'];
-            simulator_content.textContent = 'TCP Scan';
+            showExample('Fast mode', 'TCP-Scan');
         }
 
         function Slow_Mode() {
-            simulator_content.innerHTML = examples['TCP-Scan'];
-            simulator_content.textContent = 'TCP Scan';
+            showExample('Slow mode', 'TCP-Scan');
         }
 
         function Full_Scan() {
-            simulator_content.innerHTML = examples['TCP-Scan'];
-            simulator_content.textContent = 'TCP Scan';
+            showExample('Full Scan', 'TCP-Scan');
         }
 
         function Common_Scan() {
-            simulator_content.innerHTML = examples['TCP-Scan'];
-            simulator_content.textContent = 'TCP Scan';
+            showExample('Common Scan', 'TCP-Scan');
         }
 
         function Custom_Scan() {
-            simulator_content.innerHTML = examples['TCP-Scan'];
-            simulator_content.textContent = 'TCP Scan';
+            showExample('Custom Scan', 'TCP-Scan');
         }
-
 
 
     </script>
