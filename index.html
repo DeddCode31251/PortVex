@@ -277,30 +277,53 @@ ___           _   __     __
 |  _/ _ \ '_|_  _|  \ \ / / -_) \ /
 |_| \___/_|   |_|    \_/ \___/_\_\  v${VERSION}`;
 
-        const SUB = '  async TCP recon - use only on authorised\n targets';
+        const SUB = '  async TCP/UDP recon - use only on authorised\n targets';
         const Banner = `<span class="c">${ART}</span>\n<span class="bl b">${LOGO}</span>\n<span class="dim">${SUB}</span>`;
 
         const examples = {
+            // TCP Scan
             'TCP-Scan': `<span class="dim">$</span> <span class="g b">python3</span> portvex.py -i <span class="c">127.0.0.1</span>
         ${Banner}
+
+        <span class="bl b">[*]</span> <span class="b">Target</span> : <span class="c">127.0.0.1</span>
+        <span class="bl b">[*]</span> <span class="b">Ports</span> : <span class="y">76</span>
+        \t<span class="dim">workers</span> <span class="y">100</span>
+        \t<span class="dim">timeout</span> <span class="y">2.0s</span>
+        \t<span class="dim">retries</span> <span class="y">2</span>
         
+        <span class="r b">[-]</span> <span class="r">No open ports found.</span>
+
+        <span class="b">[-]</span> <span class="y">76/76</span> ports in <span class="c">0.01s</span>
+        \t<span class="g">open=0</span>
+        \t<span class="r">closed=76</span>
+        \t<span class="o">filtered=0</span>
             `,
+
+            // UDP Scan
             'UDP-Scan': ``,
+
+            // Save Formats
             'Save-formats': ``,
+
+            // Fast mode
             'Fast-mode': ``,
+
+            // Slow mode
             'Slow-mode': ``,
+
+            // Full scan
             'Full-scan': ``,
+
+            // Common scan
             'Common-scan': ``,
+
+            // Custom Scan
             'Custom-scan': ``
         }
 
         const simulator_title = document.getElementById('title');
         const simulator_content = document.getElementById('content');
-
-        function showExample(title, key) {
-            simulator_title.textContent = title;
-            simulator_content.innerHTML = `<pre>${examples[key]}</pre>`
-        }
+        const simulator_box = document.querySelector('.simulator');
 
         function TCP_Scan() {
             showExample('TCP Scan', 'TCP-Scan');
@@ -334,6 +357,43 @@ ___           _   __     __
             showExample('Custom Scan', 'TCP-Scan');
         }
 
+        document.addEventListener('DOMContentLoaded', () => {
+            TCP_Scan()
+        });
+
+
+        // !#[Loadnig example anim.]#!
+
+        let typingTimer = null;
+
+        function showExample(title, key) {
+            if (typingTimer) clearTimeout(typingTimer);
+
+            simulator_title.textContent = title;
+            simulator_content.innerHTML = '';
+
+            const k = examples[key];
+            let i = 0;
+
+            function typeNext() {
+                if (i >= k.length) return;
+
+                if (k[i] === "<") {
+                    const closeIndex = k.indexOf('>', i);
+                    if (closeIndex !== -1) {
+                        i = closeIndex + 1;
+                    }
+                } else {
+                    i++;
+                }
+                simulator_content.innerHTML = k.slice(0, i);
+
+                simulator_box.scrollTop = simulator_box.scrollHeight;
+
+                typingTimer = setTimeout(typeNext,0);
+            }
+            typeNext();
+        }
 
     </script>
 </body>
