@@ -404,6 +404,6 @@ Do not publicly disclose vulnerabilities before they have been responsibly revie
 
 ## License
 
-PortVex is distributed under the MIT License.
+PortVex is distributed under License.
 
 See [LICENSE](LICENSE) for details.
