@@ -156,7 +156,7 @@ cd PortVex
 Run PortVex:
 
 ```bash
-python3 portvex.py --help
+python3 src/portvex.py --help
 ```
 
 No additional packages are required.
@@ -168,10 +168,10 @@ No additional packages are required.
 General syntax:
 
 ```bash
-python3 portvex.py -i <TARGET> [OPTIONS]
+python3 src/portvex.py -i <TARGET> [OPTIONS]
 ```
 
-If you downloaded the binary, replace `python3 portvex.py` with `./portvex`.
+If you downloaded the binary, replace `python3 src/portvex.py` with `./portvex`.
 
 ### Command-Line Options
 
@@ -180,7 +180,8 @@ If you downloaded the binary, replace `python3 portvex.py` with `./portvex`.
 | `-i`, `--ip` | Target IPv4, IPv6, or hostname (required) |
 | `-p`, `--port` | Ports to scan: `80`, `22,80,443`, `1-1024`, or `-` for all |
 | `--mode` | Scan mode: `current`, `common`, or `full` |
-| `--profile` | Apply a predefined scan configuration |
+| `--scan-type` | Scan type: `tcp`, `udp`, or `both` (default `tcp`) |
+| `--profile` | Apply a predefined scan configuration (`fast` or `slow`) |
 | `-t`, `--timeout` | Connection timeout in seconds |
 | `-w`, `--workers` | Maximum concurrent connections |
 | `-r`, `--retries` | Number of retries for timed-out ports |
@@ -189,13 +190,14 @@ If you downloaded the binary, replace `python3 portvex.py` with `./portvex`.
 | `-q`, `--quiet` | Print only `host:port` for each open port; implies `--no-banner` |
 | `--txt FILE` | Export results as a text report |
 | `--json FILE` | Export results as a JSON report |
+| `--csv FILE` | Export results as a CSV report |
 | `--html FILE` | Export results as an HTML report |
 | `--version` | Display the current version |
 
 For exact default values and available profiles, use:
 
 ```bash
-python3 portvex.py --help
+python3 src/portvex.py --help
 ```
 
 If you specify `-p` without `--mode`, PortVex scans only the selected ports.
