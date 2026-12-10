@@ -136,6 +136,12 @@ SIGNATURES = [
 PROBES = {
     6379: b"PING\r\n"
 }
+UDP_PROBES = {
+    53: b"\xaa\xaa\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01",
+    123: b"\x1b" + b"\x00" * 47,
+    161: b"\x30\x26\x02\x01\x00\x04\x06public\xa0\x19\x02\x04\x00\x00\x00\x01\x02\x01\x00\x02\x01\x00\x30\x0b\x30\x09\x06\x05\x2b\x06\x01\x02\x01\x05\x00",
+    1900: b"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: ssdp:all\r\n\r\n",
+}
 HTTP_PROBE = b"HEAD / HTTP/1.0\r\nHOST: %s\r\nUser-Agent: PortVex\r\n\r\n"
 GENERIC_PROBE = b"\r\n"
 
@@ -269,13 +275,13 @@ def build_parser () -> argparse.ArgumentParser:
         "-t",
         "--timeout",
         type=float, 
-        default=1.5,
-        help="connect timeout in seconds(default 1.5)"
+        default=None,
+        help="connect timeout in seconds (default 1.5)"
     )
     
     p.add_argument(
         '-w', '--workers',
-        type=int, default=500,
+        type=int, default=None,
         help="max concurrent connections (default 500)"
     )
     
@@ -283,7 +289,7 @@ def build_parser () -> argparse.ArgumentParser:
         '-r',
         '--retries',
         type=int,
-        default=1,
+        default=None,
         help="retries for time-out ports (default 1)"
     )
     
@@ -340,7 +346,7 @@ def build_parser () -> argparse.ArgumentParser:
     p.add_argument(
         "--profile",
         choices=["fast","slow"],
-        default="slow",
+        default=None,
         help="Scan profile: fast (open ports only) or slow (detailed service detection)"
     )
     
@@ -381,19 +387,24 @@ async def _close(writer: asyncio.StreamWriter) -> None:
         pass
 
 def apply_scan_profile(args):
-    """Configure Scanner behavior based on the selected profile."""
+    """Configure scanner defaults based on the selected profile without overriding explicit flags."""
+    presets = {
+        "fast": {"timeout": 0.5, "retries": 0, "workers": 500, "no_banner": True},
+        "slow": {"timeout": 2.0, "retries": 2, "workers": 100, "no_banner": False},
+    }
+    defaults = presets.get(
+        args.profile,
+        {"timeout": 1.5, "retries": 1, "workers": 500, "no_banner": False},
+    )
 
-    if args.profile == "fast":
-        args.timeout = 0.5
-        args.retries = 0
-        args.workers = 500
+    if args.timeout is None:
+        args.timeout = defaults["timeout"]
+    if args.retries is None:
+        args.retries = defaults["retries"]
+    if args.workers is None:
+        args.workers = defaults["workers"]
+    if not args.no_banner and defaults["no_banner"]:
         args.no_banner = True
-
-    elif args.profile == "slow":
-        args.timeout = 2.0
-        args.retries = 2
-        args.workers = 100
-        args.no_banner = False
 async def probe_tcp(
     host: str,
     port: int,
@@ -409,6 +420,9 @@ async def probe_tcp(
         closed   = Connection refused.
         filtered = Timeout or another network error.
     """
+
+    if not payload:
+        payload = UDP_PROBES.get(port, b"")
 
     loop = asyncio.get_running_loop()
     state = "filtered"
@@ -495,6 +509,9 @@ async def probe_udp(
         filtered      = Another network error.
     """
 
+    if not payload:
+        payload = UDP_PROBES.get(port, b"")
+
     loop = asyncio.get_running_loop()
 
     family = (
@@ -534,12 +551,14 @@ async def probe_udp(
             )
 
             rtt = (loop.time() - start) * 1000
+            service, banner = identify(port, data, "")
 
             return PortResult(
                 port=port,
                 protocol="udp",
                 state="open",
-                banner=_clean(data)[:120],
+                service=service,
+                banner=banner,
                 rtt_ms=round(rtt, 1)
             )
 
@@ -557,6 +576,10 @@ async def probe_udp(
                 protocol="udp",
                 state="closed"
             )
+
+        except (NotImplementedError, BlockingIOError):
+            state = "filtered"
+            break
 
         except OSError as err:
 
@@ -581,31 +604,6 @@ async def probe_udp(
         protocol="udp",
         state=state
     )
-
-async def probe_port(host: str, port: int, timeout: float, retries: int, limiter: RateLimiter) -> PortResult:
-    """TCP connect check. Distinguishes open / closed (RST) / filtered (silence)."""
-    loop = asyncio.get_running_loop()
-    state = "filtered"
-    for attempt in range(retries + 1):
-        await limiter.wait()
-        t0 = loop.time()
-        try:
-            _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout)
-            rtt = (loop.time() - t0) * 1000
-            await _close(writer)
-            return PortResult(port, "open", rtt_ms=round(rtt, 1))
-        except (asyncio.TimeoutError, TimeoutError):
-            state = "filtered" # No answer: retry, could be packet loss
-            continue
-        except ConnectionRefusedError:
-            return PortResult(port, "closed") # RST: host is up, port is closed
-        except OSError as e:
-            if e.errno in (errno.EMFILE, errno.ENFILE):
-                await asyncio.sleep(0.2) # out of file descriptors: back off, retry
-                continue
-            state = "filtered"
-            break
-    return PortResult(port, state)
 
 async def _talk(host: str, sni: str | None, port: int, use_tls: bool, passive: bool, probe:bytes | None, timeout: float):
     """ Open a connection, optionally wrap in TLS, read a banner. returns (data, tls_version) """
@@ -681,7 +679,8 @@ def identify(port: int, data:bytes, tls:str) -> tuple[str,str]:
 
 async def fingerprint(host: str, sni:str | None, port:int, timeout: float) -> tuple[str, str, str]:
     """ Grab banner and work out the service. Returns (service, banner, tls_version)"""
-    host_hdr = (sni or host).encode()
+    safe_host = re.sub(r"[\r\n]+", "", sni or host)
+    host_hdr = safe_host.encode("ascii", "ignore") or host.encode("ascii", "ignore")
     http_probe = HTTP_PROBE % host_hdr
     is_http = port in HTTP_PORTS or port in (443, 8443, 9443, 6443)
     plain_probe = http_probe if is_http else PROBES.get(port, GENERIC_PROBE)
@@ -700,7 +699,7 @@ async def fingerprint(host: str, sni:str | None, port:int, timeout: float) -> tu
             continue
 
         # Plain attempt that got nothing, or a TLS alert: the port is probably TLS
-        if not use_tls and (not data or data[:2] in (b"\x15\03", b"\x16\x03")):
+        if not use_tls and (not data or data[:2] in (b"\x15\x03", b"\x16\x03")):
             continue
         service, banner = identify(port, data, tls)
         if tls and not service.endswith("?") and service not in ("https",):
@@ -811,8 +810,10 @@ async def run_tcp_scan(host: str, ports: list[int],args, state: ScanState) -> No
                 pass
     
     # Fingerprint open TCP ports
+    has_report = any((args.txt, args.json, args.csv, args.html))
+    should_fingerprint = state.open and not args.no_banner and (not args.quiet or has_report)
 
-    if state.open and not args.no_banner and not args.quiet:
+    if should_fingerprint:
         sni = None if _is_ip(args.ip) else args.ip
         semaphore = asyncio.Semaphore(50)
         
@@ -835,11 +836,12 @@ async def run_tcp_scan(host: str, ports: list[int],args, state: ScanState) -> No
                     res.service = (
                         SERVICE_MAP.get(res.port, "unknown") + "?"
                     )
-        print(
-            f"{C.BLUE}[*]{C.END} "
-            f"{C.DIM}Fingerprinting"
-            f"{len(state.open)} open TCP port(s)...{C.END}"
-        )
+        if not args.quiet:
+            print(
+                f"{C.BLUE}[*]{C.END} "
+                f"{C.DIM}Fingerprinting "
+                f"{len(state.open)} open TCP port(s)...{C.END}"
+            )
 
         await asyncio.gather(
             *(fingerprint_worker(res) for res in state.open) 
@@ -861,9 +863,22 @@ async def run_udp_scan(
     state: ScanState
 ) -> None:
     """ UDP only Scan (asynchronous UDP)"""
+    global PROGRESS_ACTIVE
+
     limiter = RateLimiter(args.rate)
-    
+    total = len(ports)
+    if total == 0:
+        return
+
+    tty_progress = (
+        sys.stderr.isatty()
+        and not args.quiet
+        and total > 200
+    )
+    udp_done = 0
+
     async def worker():
+        nonlocal udp_done
         while True:
             port = next(state.port_iter, None)
 
@@ -880,34 +895,73 @@ async def run_udp_scan(
             )
 
             state.done += 1
+            udp_done += 1
 
             if res.state == "open":
                 state.open.append(res)
+                if args.quiet:
+                    emit(f"{args.ip}:{port}")
+                else:
+                    emit(
+                        f"{C.GREEN}{C.BOLD}[+]{C.END} "
+                        f"{C.BOLD}{C.CYAN}{port}/udp{C.END} "
+                        f"{C.GREEN}open{C.END} "
+                        f"{C.DIM}({res.rtt_ms} ms){C.END}"
+                    )
 
             elif res.state == "closed":
                 state.closed += 1
-            
+
             elif res.state == "open|filtered":
                 state.filtered += 1
-            
+
             else:
                 state.filtered += 1
-    
+
+    async def progress():
+        global PROGRESS_ACTIVE
+        PROGRESS_ACTIVE = True
+        try:
+            while udp_done < total:
+                await asyncio.sleep(0.4)
+                percentage = udp_done * 100 // total
+                sys.stderr.write(
+                    f"\r\033[K"
+                    f"{C.YELLOW}[~]{C.END}"
+                    f"{C.DIM} UDP {udp_done}/{total} ports "
+                    f"({percentage}%) "
+                    f"- {len(state.open)} open{C.END}"
+                )
+                sys.stderr.flush()
+        finally:
+            sys.stderr.write("\r\033[K")
+            sys.stderr.flush()
+            PROGRESS_ACTIVE = False
+
     # Start Workers
+    worker_count = max(1, min(args.workers, total))
     workers = [
         asyncio.create_task(worker())
-        for _ in range(min(args.workers, len(ports)))
-    ] 
+        for _ in range(worker_count)
+    ]
+    progress_task = asyncio.create_task(progress()) if tty_progress else None
 
-    try: 
+    try:
         await asyncio.gather(*workers)
 
     except asyncio.CancelledError:
         state.interrupted = True
         raise
-    
-    # Sort results by port.
-    state.open.sort(key=lambda result: result.port)
+    finally:
+        if progress_task:
+            progress_task.cancel()
+            try:
+                await progress_task
+            except asyncio.CancelledError:
+                pass
+
+    # Sort results by protocol and port.
+    state.open.sort(key=lambda result: (result.protocol, result.port))
 
 async def run_scan(host: str, ports: list[int], args, state: ScanState) -> None:
     if args.scan_type == "tcp":
@@ -919,11 +973,12 @@ async def run_scan(host: str, ports: list[int], args, state: ScanState) -> None:
     elif args.scan_type == "both":
         await run_tcp_scan(host, ports, args, state)
 
-        # Reset the iterator for UDP
+        # Reset only the iterator for the UDP pass; keep state.done cumulative
         state.port_iter = iter(ports)
-        state.done = 0
 
         await run_udp_scan(host, ports, args, state)
+
+    state.open.sort(key=lambda result: (result.protocol, result.port))
     
 
 
@@ -941,6 +996,9 @@ def _is_ip(value:str) -> bool:
 async def resolve(target: str) -> str:
     if _is_ip(target):
         return target
+    if not payload:
+        payload = UDP_PROBES.get(port, b"")
+
     loop = asyncio.get_running_loop()
     infos = await loop.getaddrinfo(target, None, type=socket.SOCK_STREAM)
     return infos[0][4][0]
@@ -1014,10 +1072,10 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
     resolved_ip = html.escape(str(ip))
     version = html.escape(str(__version__))
     scan_type = html.escape(str(args.scan_type).upper())
-    profile = html.escape(str(args.profile).upper())
+    profile = html.escape(str(args.profile or "default").upper())
 
     started_text = html.escape(
-        started.strftime("%Y-%m%d %H:%M:%S UTC")
+        started.strftime("%Y-%m-%d %H:%M:%S UTC")
     )
 
     finished_text = html.escape(
@@ -1084,9 +1142,9 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <meta name="description" content=""PortVex network scan report">
+    <meta name="description" content="PortVex network scan report">
 
-    <title> PortVex Report - {target}</title>
+    <title>PortVex Report - {target}</title>
 
     <style>
         :root {{
@@ -1097,7 +1155,7 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
             --text: #e5edf8;
             --muted: #91a3ba;
             --accent: #38bdf8;
-            --green: #22c55e:
+            --green: #22c55e;
             --red: #ef4444;
             --orange: #f59e0b;
         }}
@@ -1153,7 +1211,7 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
             border: 1px solid var(--border);
             border-radius: 12px;
             padding: 22px;
-            margin-bottom: 22p;
+            margin-bottom: 22px;
         }}
 
         .panel h2 {{
@@ -1195,6 +1253,8 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
         .stat-card {{
             background: var(--surface);
             border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
         }}
 
         .stat-card .number {{
@@ -1248,7 +1308,7 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
         input {{
             background: var(--surface-light);
             border: 1px solid var(--border);
-            color: var(--text)
+            color: var(--text);
             padding: 11px 14px;
             border-radius: 7px;
             outline: none;
@@ -1267,12 +1327,12 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
         table {{
             width: 100%;
             border-collapse: collapse;
-            min-widt: 650px;
+            min-width: 650px;
         }}
 
         th, td {{
             text-align: left;
-            padding: 14px
+            padding: 14px;
             border-bottom: 1px solid var(--border);
         }}
 
@@ -1422,7 +1482,7 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
 
                 <div class="meta-item">
                     <span class="label">Duration</span>
-                    <span class="value">{duration:.2f}</span>
+                    <span class="value">{duration:.2f}s</span>
                 </div>
 
                 <div class="meta-item">
@@ -1433,22 +1493,22 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
         </section>
 
         <section class="stats">
-            <div class="stat-card total>
+            <div class="stat-card total">
                 <div class="label">Ports Scanned</div>
                 <div class="number">{total_scanned}</div>
             </div>
 
-            <div class="stat-card total>
+            <div class="stat-card open">
                 <div class="label">Open Ports</div>
                 <div class="number">{open_count}</div>
             </div>
 
-            <div class="stat-card total>
+            <div class="stat-card closed">
                 <div class="label">Closed Ports</div>
                 <div class="number">{closed_count}</div>
             </div>
 
-            <div class="stat-card total>
+            <div class="stat-card filtered">
                 <div class="label">Filtered Ports</div>
                 <div class="number">{filtered_count}</div>
             </div>
@@ -1534,17 +1594,27 @@ def generate_html_report(args, ip: str, state: ScanState, started: datetime,dura
         """
 
     
+def _sanitize_csv_cell(value: str) -> str:
+    """Neutralize leading formula characters to prevent CSV formula injection (CWE-1236)."""
+    if value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def write_reports(args, ip: str, state: ScanState, started:datetime, duration: float) -> None:
     summary = {"scanned": state.done, "open": len(state.open), "closed": state.closed, "filtered": state.filtered}
     if args.txt:
-        with open(args.txt, 'w', encoding="utf-8") as f:
-            f.write(f"PortVex {__version__} report\n")
-            f.write(f"Target: {args.ip} ({ip})\nStarted: {started.isoformat()}\n")
-            f.write(f"Time  : {duration:.2f}s\n")
-            f.write(f"Summary: {summary}\n\n")
-            f.write("\n".join(render_table(state)) + "\n")
-        if not args.quiet:
-            print(f"{C.GREEN}[*]{C.END} TXT report saved to {args.txt}")
+        try:
+            with open(args.txt, 'w', encoding="utf-8") as f:
+                f.write(f"PortVex {__version__} report\n")
+                f.write(f"Target: {args.ip} ({ip})\nStarted: {started.isoformat()}\n")
+                f.write(f"Time  : {duration:.2f}s\n")
+                f.write(f"Summary: {summary}\n\n")
+                f.write("\n".join(render_table(state)) + "\n")
+            if not args.quiet:
+                print(f"{C.GREEN}[*]{C.END} TXT report saved to {args.txt}")
+        except OSError as error:
+            print(f"{C.RED}[x]{C.END} Failed to export TXT: {error}", file=sys.stderr)
 
     if args.json:
         doc = {
@@ -1553,12 +1623,15 @@ def write_reports(args, ip: str, state: ScanState, started:datetime, duration: f
             "started": started.isoformat(),"duration_s": round(duration, 2), "interrupted": state.interrupted,
             "options": {"timeout": args.timeout,"workers":args.workers, "retries": args.retries,"rate": args.rate},
             "summary": summary,
-            "results": [asdict(r) for r in sorted(state.open, key=lambda r: r.port)],
+            "results": [asdict(r) for r in sorted(state.open, key=lambda r: (r.protocol, r.port))],
         }
-        with open(args.json, "w", encoding="utf-8") as f:
-            json.dump(doc, f,indent=2)
-        if not args.quiet:
-            print(f"{C.GREEN}[*]{C.END} JSON report saved to {args.json}")
+        try:
+            with open(args.json, "w", encoding="utf-8") as f:
+                json.dump(doc, f, indent=2)
+            if not args.quiet:
+                print(f"{C.GREEN}[*]{C.END} JSON report saved to {args.json}")
+        except OSError as error:
+            print(f"{C.RED}[x]{C.END} Failed to export JSON: {error}", file=sys.stderr)
     if args.csv:
         fieldnames = [
             "target",
@@ -1584,17 +1657,17 @@ def write_reports(args, ip: str, state: ScanState, started:datetime, duration: f
                 # Write each open port
                 for result in sorted(
                     state.open,
-                    key=lambda r:r.port
+                    key=lambda r: (r.protocol, r.port)
                 ):
                     writer.writerow({
-                        "target": args.ip,
-                        "resolved_ip": ip,
+                        "target": _sanitize_csv_cell(str(args.ip)),
+                        "resolved_ip": _sanitize_csv_cell(str(ip)),
                         "port": result.port,
-                        "protocol": "tcp",
+                        "protocol": result.protocol,
                         "state": result.state,
-                        "service": result.service,
-                        "banner": result.banner,
-                        "tls": result.tls,
+                        "service": _sanitize_csv_cell(result.service),
+                        "banner": _sanitize_csv_cell(result.banner),
+                        "tls": _sanitize_csv_cell(result.tls),
                         "rtt_ms": result.rtt_ms
                     })
 
@@ -1630,7 +1703,7 @@ def write_reports(args, ip: str, state: ScanState, started:datetime, duration: f
                 )
         except OSError as error:
             print(
-                "f{C.RED}[x]{C.END} "
+                f"{C.RED}[x]{C.END} "
                 f"Failed to export HTML: {error}",
                 file=sys.stderr
             )
@@ -1661,8 +1734,8 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     apply_scan_profile(args)
-    if args.timeout <=0 or args.workers < 1 or args.retries < 0:
-        parser.error("timeout must be > 0, workers >= 1, retries >= 0")
+    if args.timeout <= 0 or args.workers < 1 or args.retries < 0 or args.rate < 0:
+        parser.error("timeout must be > 0, workers >= 1, retries >= 0, rate >= 0")
     ports = selected_ports(args, parser)
     args.workers = fd_limit_cap(args.workers)
 
@@ -1693,7 +1766,8 @@ def main() -> int:
         print("\n".join(render_table(state, color=True)))
     else:
         print(f"{C.RED}[-]{C.END} {C.RED}No open ports found.{C.END}")
-    print(f"\n{C.BOLD} Scanned {state.done}/{len(ports)} ports in {duration:.2f}s{C.END} "
+    total_scans = len(ports) * (2 if args.scan_type == "both" else 1)
+    print(f"\n{C.BOLD} Scanned {state.done}/{total_scans} ports in {duration:.2f}s{C.END} "
             f"{C.GREEN}open={len(state.open)}{C.END} {C.DIM}closed={state.closed}{C.END} {C.ORANGE}filtered={state.filtered}{C.END}")
     
     if state.filtered > state.closed and state.filtered > 100:
@@ -1704,416 +1778,3 @@ def main() -> int:
  
 if __name__ == "__main__":
     sys.exit(main())
-    
-""" Old version
-# #~[Functions]~#
-
-def parse_arguments():
-    parser = argparse.ArgumentParser(
-        description="PortVex - Network Reconnaissance Tool"
-    )
-
-    parser.add_argument(
-        "-i",
-        "--ip",
-        required=True,
-        help="Target IP address"
-    )
-
-    parser.add_argument(
-        "-p",
-        "--port",
-        type=int,
-        help="Single TCP port (current mode)"
-    )
-
-    parser.add_argument(
-        "--mode",
-        choices=["current","common","full"],
-        default="common",
-        help="Scanning mode"
-    )
-
-    parser.add_argument(
-        "-t",
-        "--timeout",
-        type=float,
-        default=1.0,
-        help="Connection timeout in seconds (default: 1.0)"
-    )
-
-    parser.add_argument(
-        "-w",
-        "--workers",
-        type=int,
-        default=100,
-        help="Maximum concurrent workers (default: 100)"
-    )
-
-    parser.add_argument(
-        "--json",
-        metavar="FILE",
-        help="Export results as JSON file"
-    )
-
-    parser.add_argument(
-        "--txt",
-        metavar="FILE",
-        help="Export results as TXT file"
-    )
-
-    args = parser.parse_args()
-
-    # Validate IP
-    try:
-        ipaddress.ip_address(args.ip)
-    except ValueError:
-        parser.error("Invalid IP address.")
-    
-    # Validate PORT
-    if args.mode == "current":
-        if args.port is None:
-            parser.error("Current mode requires -p.")
-        if not 1 <= args.port <= 65535:
-            parser.error("Port must be between 1 and 65535.")
-    elif args.port is not None:
-        parser.error("-p can only be used with current mode.")
-    if args.timeout <= 0:
-        parser.error("Timeout must be greater than zero.")
-    if args.workers < 1 or args.workers > 500:
-        parser.error("Workers must be between 1 and 500.")
-    
-    return args
-
-# Port Selection function
-def get_ports(mode, port=None):
-    
-    if mode == "current":
-        return [port]
-    
-    elif mode=="common":
-        return COMMON_PORTS.copy()
-    
-    elif mode =="full":
-        return list(range(1,65536))
-    return []
-
-# Identify service function
-def identify_service(port):
-    try: 
-        return socket.getservbyport(port, "tcp")
-    except OSError:
-        return "Unknown"
-
-# Progess Bar
-def show_progress(completed, total, width=35):
-    if total == 0:
-        return
-    
-    percentage = completed/total
-    filled = int(width * percentage)
-    bar = "#" * filled + '-' * (width - filled)
-
-    sys.stdout.write(
-        f"\r{Colors.CYAN}"
-        f"[{bar}]"
-        f"{percentage * 100:5.1f}%"
-        f" | {completed}/{total} ports"
-        f"{Colors.RESET}"
-    )
-
-    sys.stdout.flush()
-# Scan port Function
-def scan_port(ip, port, timeout):
-
-    result = {
-        "port": port,
-        "state": "closed/filtered",
-        "service": identify_service(port),
-        "error": None
-    }
-
-    try:
-        with socket.create_connection(
-            (ip, port),
-            timeout=timeout
-        ):
-
-            result["state"] = "open"
-    except ConnectionRefusedError:
-        result["state"] = "closed"
-
-    except socket.timeout:
-        result["state"] = "filtered/timeout"
-    
-    except OSError as error:
-        result["state"] = "error"
-        result["error"] = str(error)
-    
-    return result
-
-# Scanning Engine function
-def display_summary(ip, mode, results, duration):
-    
-    open_ports = [
-        result for result in results
-        if result["state"] == "open"
-    ]
-
-    closed_ports = [
-        result for result in results
-        if result["state"] == "closed"
-    ]
-
-    filtered_ports = [
-        result for result in results
-        if result["state"] == "filtered/timeout"
-    ]
-
-    error_ports = [
-        result for result in results
-        if result['state'] == "error"
-    ]
-
-    print_section("SCAN SUMMARY")
-    print(f"Target IP: {ip}")
-    print(f"Scan Mode: {mode.upper()}")
-    
-    print(f"Total scanned: {len(results)}")
-    print(f"Open ports: {len(open_ports)}")
-    print(f"Closed ports: {len(closed_ports)}")
-    print(f"Filtered ports: {len(filtered_ports)}")
-    print(f"Errors: {len(error_ports)}")
-
-    print(f"Duration: {duration:.2f} seconds")
-    print_section("OPEN PORTS")
-
-    if open_ports:
-        for result in open_ports:
-            print(
-                f"{result['port']:<8}"
-                f"{result['service']}"
-            )
-    else:
-        print_warning('No open ports discovered.')
-    
-    print("\n" + "*" *10)
-
-# TXT Export function
-def export_txt(filename, ip,mode, results,duration):
-    open_ports = [r for r in results if r['state'] == 'open']
-    closed_ports = [r for r in results if r['state'] == 'closed']
-    filtered_ports = [r for r in results if r['state'] == 'filtered/timeout']
-    error_ports = [r for r in results if r['state'] == 'error']
-
-    report = { 
-        "tool": "PortVex",
-        "version": VERSION,
-        
-        "target": ip,
-        "mode": mode,
-
-        "timestamp": datetime.now().isoformat(),
-        "duration": round(duration, 3),
-        "total_ports": len(results),
-        "results": results
-    }
-
-    try: 
-        with open(filename, 'w', encoding='utf-8') as file:
-            file.write("*"*10+"\n")
-            file.write("PORTVEX SCAN REPORT\n")
-            file.write("*"*10+"\n")
-
-            file.write("[ SCAN INFORMATION ]\n")
-            file.write("-" * 10 + "\n")
-
-            # General Information
-            file.write(f"Tool: {report['tool']}\n")
-            file.write(f"Version: {report['version']}\n")
-            file.write(f"Target: {report['target']}\n")
-            file.write(f"Mode: {report['mode']}\n")
-            file.write(f"Timestamp: {report['timestamp']}\n")
-            file.write(f"Duration: {report['duration']} seconds \n")
-            file.write(f"Total ports: {report['total_ports']} \n\n")
-
-            # Statistics
-            file.write("[ SCAN STATISTICS ]\n")
-            file.write("*" * 10 + '\n')
-            file.write(f"Open ports: {len(open_ports)}\n")
-            file.write(f"Closed ports: {len(closed_ports)}\n")
-            file.write(f"Filtered ports: {len(filtered_ports)}\n")
-            file.write(f"Errors: {len(error_ports)}\n\n")
-
-            # Port results
-            file.write("[ PORT RESULTS ]\n")
-            file.write("-" * 10 + "\n")
-
-            if results:
-                file.write(f"{'PORT':<12}{'SERVICE':<20}{'STATE'}\n")
-                file.write('-'*10+ '\n')
-                
-                for result in results:
-                    file.write(
-                        f"{result['port']:<12}"
-                        f"{result['service']:<20}"
-                        f"{result['state'].upper()}\n"
-                    )
-            else:
-                file.write("No scan results available.\n")
-            file.write("*"*10 + "\n")
-            file.write("END OF PORTVEX REPORT\n") 
-            file.write( "*" * 10 +'\n')
-
-            print_success(f"TXT report saved to {filename}")
-    except (OSError, TypeError) as error:
-        print_error(f"Failed to export TXT report: {error}")
-
-
-            
-# JSON Export function
-def export_json(filename,ip,mode,results,duration):
-    report = {
-        "tool": "PortVex",
-        "version": VERSION,
-        
-        "target": ip,
-        "mode": mode,
-
-        "timestamp": datetime.now().isoformat(),
-        "duration": round(duration, 3),
-        "total_ports": len(results),
-        "results": results
-    }
-
-    try:
-        with open(filename, 'w', encoding="utf-8") as file:
-            json.dump(
-                report,
-                file,
-                indent=4
-            )
-        print_success(f"Report exported to {filename}")
-    except OSError as error:
-        print_error(f"Could not export report: {error}")
-    
-
-
-# Scan-Target function
-def scan_target(ip ,ports ,timeout, workers):
-
-    start_time = time.time()
-    results = []
-
-    total_ports = len(ports)
-    completed_ports = 0
-
-    print_info(f"Starting scan against {ip}")
-    print_info(f"Scanning {total_ports} TCP ports...")
-
-    with ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = [
-            executor.submit(scan_port, ip, port, timeout)
-            for port in ports
-        ]
-
-        for future in as_completed(futures):
-            result = future.result()
-
-            if result is not None:
-                results.append(result)
-            completed_ports += 1
-
-            show_progress(completed_ports, total_ports)
-    duration = time.time() - start_time
-
-    # Sort results by port number
-    results.sort(key=lambda result: result["port"])
-    print_success("Scanning completed!")
-
-    return results, duration
-
-def print_section(title):
-    print("\n" + "*" *10)
-    print(title)
-    print("*" * 10)
-# Print-info function(loading)
-def print_info(message):
-    print(f"{message}")
-
-# Print-Success function(loading)
-def print_success(message):
-    print(f"{message}")
-
-# Print-Error function(loading)
-def print_error(message):
-    print(f"{message}")
-
-# Print-Warning function(loading)
-def print_warning(message):
-    print(f"{message}")
-
-# Print-Banner function(loading)
-def print_banner():
-    print(f"{Banner}")
-
-
-
-# #~[Main loop]~#
-def main():
-    args = parse_arguments()
-
-    print_banner()
-
-    # Get Ports
-    ports = get_ports(
-        args.mode,
-        args.port
-    )
-
-    if not ports:
-        print_error("No ports selected.")
-        return
-    
-    # start scan
-    results, duration = scan_target(
-        args.ip, 
-        ports,
-        args.timeout,
-        args.workers
-    )
-
-    # Display results
-    display_summary(
-        args.ip,
-        args.mode,
-        results,
-        duration
-    )
-
-    # Export TXT
-    if args.txt:
-        export_txt(
-            args.txt,
-            args.ip,
-            args.mode,
-            results,
-            duration
-        )
-    # Export JSON
-    if args.json:
-
-        export_json(
-            args.json,
-            args.ip,
-            args.mode,
-            results,
-            duration
-        )
-
-if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print_warning("\nScan interrupted by user.")
-"""
