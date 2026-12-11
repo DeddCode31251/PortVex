@@ -177,6 +177,7 @@ If you downloaded the binary, replace `python3 src/portvex.py` with `./portvex`.
 
 | Option | Description |
 |---|---|
+| `-h`, `--help` | Show all commands with explanation |
 | `-i`, `--ip` | Target IPv4, IPv6, or hostname (required) |
 | `-p`, `--port` | Ports to scan: `80`, `22,80,443`, `1-1024`, or `-` for all |
 | `--mode` | Scan mode: `current`, `common`, or `full` |
