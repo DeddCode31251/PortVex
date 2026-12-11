@@ -410,7 +410,8 @@ async def probe_tcp(
     port: int,
     timeout: float,
     retries: int,
-    limiter: RateLimiter
+    limiter: RateLimiter,
+    payload: bytes = b""
 ) -> PortResult:
     """
     TCP Connect Scan.
