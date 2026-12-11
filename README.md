@@ -184,7 +184,7 @@ If you downloaded the binary, replace `python3 src/portvex.py` with `./portvex`.
 | `--scan-type` | Scan type: `tcp`, `udp`, or `both` (default `tcp`) |
 | `--profile` | Apply a predefined scan configuration (`fast` or `slow`) |
 | `-t`, `--timeout` | Connection timeout in seconds |
-| `-w`, `--workers` | Maximum concurrent connections |
+| `-w`, `--workers` | Maximum concurrent connections, -w 'auto' or 1-500 as int |
 | `-r`, `--retries` | Number of retries for timed-out ports |
 | `--rate` | Maximum new connections per second; `0` means unlimited |
 | `--no-banner` | Skip banner grabbing and service detection |
@@ -251,13 +251,19 @@ python3 portvex.py -i 127.0.0.1 --mode full --scan-profile both
 python3 portvex.py -i 127.0.0.1 --mode common -t 2 -w 150
 ```
 
-### 8. Apply a Scan Profile
+### 8. Default Workers
+
+```bash
+python3 portvex.py -i 127.0.0.1 --mode common -t 2 -w auto
+```
+
+### 9. Apply a Scan Profile
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --profile fast
 ```
 
-### 9. Limit Connection Rate
+### 10. Limit Connection Rate
 
 For example, limit new connections to 50 per second:
 
@@ -265,13 +271,13 @@ For example, limit new connections to 50 per second:
 python3 portvex.py -i 127.0.0.1 --mode full --rate 50
 ```
 
-### 10. Skip Banner Grabbing
+### 11. Skip Banner Grabbing
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common --no-banner
 ```
 
-### 11. Quiet Mode
+### 12. Quiet Mode
 
 Useful when passing results to other command-line tools:
 
@@ -279,25 +285,25 @@ Useful when passing results to other command-line tools:
 python3 portvex.py -i 127.0.0.1 --mode full -q
 ```
 
-### 12. Export a TXT Report
+### 13. Export a TXT Report
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common --txt report.txt
 ```
 
-### 13. Export a JSON Report
+### 14. Export a JSON Report
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common --json report.json
 ```
 
-### 14. Generate an HTML Report
+### 15. Generate an HTML Report
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common --html report.html
 ```
 
-### 15. Export Multiple Report Formats
+### 16. Export Multiple Report Formats
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common \
@@ -306,7 +312,7 @@ python3 portvex.py -i 127.0.0.1 --mode common \
     --html report.html
 ```
 
-### 16. Use PortVex With Nmap
+### 17. Use PortVex With Nmap
 
 PortVex can perform an initial scan, and the discovered open ports can be passed to Nmap for further service and version detection.
 
