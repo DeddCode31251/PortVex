@@ -282,8 +282,8 @@ def build_parser () -> argparse.ArgumentParser:
     
     p.add_argument(
         '-w', '--workers',
-        type=int, default=None,
-        help="max concurrent connections (default 500)"
+        type=str, default=100,
+        help="max concurrent connections workers or 'auto'"
     )
     
     p.add_argument(
@@ -607,6 +607,48 @@ async def probe_udp(
         protocol="udp",
         state=state
     )
+
+def get_initial_workers():
+    """
+    Calculate a reasonable initial worker count.
+    """
+    cpu_count = os_cpu_count() or 2
+    return min(max(cpu_count * 10,50), 200)
+
+class AdaptiveWorkers:
+    def __init__(self, initial=100, minimum=20, maximum=500):
+        self.workers = initial
+        self.minimum = minimum
+        self.maximum = maximum
+
+        self.total = 0
+        self.timeouts = 0
+
+    def record_result(self, timed_out=False):
+        self.total += 1
+
+        if timeout:
+            self.timeouts += 1
+    
+    def adjust(self):
+        if self.total == 0:
+            return self.workers
+        
+        timeout_rate = self.timeouts / self.total
+        if timeout_rate > 0.25:
+            self.workers = max(
+                self.minimum,
+                int(self.workers * 0.7)
+            )
+        elif timeout_rate < 0.05:
+            self.workers = min(
+                self.maximum,
+                int(self.workers * 1.2)
+            )
+        self.total = 0
+        self.timeouts = 0
+
+        return self.workers
 
 async def _talk(host: str, sni: str | None, port: int, use_tls: bool, passive: bool, probe:bytes | None, timeout: float):
     """ Open a connection, optionally wrap in TLS, read a banner. returns (data, tls_version) """
@@ -1734,11 +1776,22 @@ async def amain(args, ports: list[int], state: ScanState) -> str:
     return ip
 
 def main() -> int:
+    
     parser = build_parser()
     args = parser.parse_args()
+    
     apply_scan_profile(args)
-    if args.timeout <= 0 or args.workers < 1 or args.retries < 0 or args.rate < 0:
-        parser.error("timeout must be > 0, workers >= 1, retries >= 0, rate >= 0")
+
+    if args.workers == "auto":
+        args.workers = get_initial_workers()
+    else:
+        try:
+            args.workers = int(args.workers)
+        except ValueError:
+            parser.error("Workers must be an integer or 'auto'")
+
+    if args.timeout <= 0 or args.workers < 1 or args.workers > 500 or args.retries < 0 or args.rate < 0:
+        parser.error("timeout must be > 0, workers must be 1-500, retries >= 0, rate >= 0")
     ports = selected_ports(args, parser)
     args.workers = fd_limit_cap(args.workers)
 
@@ -2194,3 +2247,4 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print_warning("\nScan interrupted by user.")
 """
+
