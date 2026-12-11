@@ -2,7 +2,7 @@
 
 **A lightweight command-line network reconnaissance tool written in Python.**
 
-PortVex is a network reconnaissance tool designed to discover open TCP ports, identify services, inspect basic network exposure, and generate scan reports.
+PortVex is a network reconnaissance tool designed to discover open TCP/UDP ports, identify services, inspect basic network exposure, and generate scan reports.
 
 This project is developed as a student cybersecurity project, with a focus on building practical penetration-testing and network analysis tools.
 
@@ -230,22 +230,34 @@ python3 portvex.py -i 127.0.0.1 --mode common
 ### 4. Scan All TCP Ports
 
 ```bash
-python3 portvex.py -i 127.0.0.1 --mode full
+python3 portvex.py -i 127.0.0.1 --mode full --scan-profile tcp
 ```
 
-### 5. Customize Timeout and Workers
+### 5. Scan All UDP Ports
+
+```bash
+python3 portvex.py -i 127.0.0.1 --mode full --scan-profile udp
+```
+
+### 6. Scan All UDP & TCP Ports
+
+```
+python3 portvex.py -i 127.0.0.1 --mode full --scan-profile both
+```
+
+### 7. Customize Timeout and Workers
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common -t 2 -w 150
 ```
 
-### 6. Apply a Scan Profile
+### 8. Apply a Scan Profile
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --profile fast
 ```
 
-### 7. Limit Connection Rate
+### 9. Limit Connection Rate
 
 For example, limit new connections to 50 per second:
 
@@ -253,13 +265,13 @@ For example, limit new connections to 50 per second:
 python3 portvex.py -i 127.0.0.1 --mode full --rate 50
 ```
 
-### 8. Skip Banner Grabbing
+### 10. Skip Banner Grabbing
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common --no-banner
 ```
 
-### 9. Quiet Mode
+### 11. Quiet Mode
 
 Useful when passing results to other command-line tools:
 
@@ -267,25 +279,25 @@ Useful when passing results to other command-line tools:
 python3 portvex.py -i 127.0.0.1 --mode full -q
 ```
 
-### 10. Export a TXT Report
+### 12. Export a TXT Report
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common --txt report.txt
 ```
 
-### 11. Export a JSON Report
+### 13. Export a JSON Report
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common --json report.json
 ```
 
-### 12. Generate an HTML Report
+### 14. Generate an HTML Report
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common --html report.html
 ```
 
-### 13. Export Multiple Report Formats
+### 15. Export Multiple Report Formats
 
 ```bash
 python3 portvex.py -i 127.0.0.1 --mode common \
@@ -294,7 +306,7 @@ python3 portvex.py -i 127.0.0.1 --mode common \
     --html report.html
 ```
 
-### 14. Use PortVex With Nmap
+### 16. Use PortVex With Nmap
 
 PortVex can perform an initial scan, and the discovered open ports can be passed to Nmap for further service and version detection.
 
