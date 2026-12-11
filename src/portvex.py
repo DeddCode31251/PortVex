@@ -247,6 +247,7 @@ def build_parser () -> argparse.ArgumentParser:
             "   portvex.py -i 10.10.10.5 --mode common\n"
             "   portvex.py -i 10.10.10.5 -p 20,80,8000-8100\n"
             "   portvex.py -i target.htb --mode full -w 1000 -t 1\n"
+            "   portvex.py -i 10.10.10.5 --scan-profile udp --mode full --html index.html\n"
             "   portvex.py -i 10.10.10.5 --mode full -q | cut -d: -f2 | paste -sd,\n"
             ""
         ),
@@ -424,6 +425,7 @@ async def probe_tcp(
 
     if not payload:
         payload = UDP_PROBES.get(port, b"")
+
 
     loop = asyncio.get_running_loop()
     state = "filtered"
