@@ -612,7 +612,7 @@ def get_initial_workers():
     """
     Calculate a reasonable initial worker count.
     """
-    cpu_count = os_cpu_count() or 2
+    cpu_count = os.cpu_count() or 2
     return min(max(cpu_count * 10,50), 200)
 
 class AdaptiveWorkers:
