@@ -362,8 +362,8 @@ def build_parser () -> argparse.ArgumentParser:
     
     p.add_argument(
         '--ping',
-        default=None,
-        help="Used to bing connection for ip address"
+        action="store_true",
+        help="Ping the target after scanning"
     )
 
     return p
@@ -416,27 +416,84 @@ def apply_scan_profile(args):
     if not args.no_banner and defaults["no_banner"]:
         args.no_banner = True
 
-async def ping_ip(ip):
-    """ Ping ip addresses """
-    if args.ip is None:
-        return print(f" {C.RED} Ip is required (use -i to assign it) {C.END}")
+async def ping_ip(ip: str,count: int = 4, timeout: int = 10) -> bool:
+    """ Ping ip addresses IPv4/IPv6 or hostname"""
+    if not ip:
+        print(f" {C.RED}[x] Ip is required (use -i to assign it) {C.END}")
+        return False
+    
+    if sys.platform == "win32":
+        command = ["ping", "-n", str(count), ip]
+    else:
+        command = ["ping", "-c", str(count), ip]
+    
+    print(f"\n{C.CYAN}[*] Pinging {ip}...{C.END}")
     
     try:
-        output = subprocess.check_output(["ping","-c","4"]).decode()
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout
+        )
 
-        # Extract packet loss percentage
-        packet_loss = re.search(r"(\d+)% packet loss", output)
+        output = result.stdout + result.stderr
+
+        # Display packet loss
+        packet_loss = re.search(
+            r"(\d+(?:\. \d+)?)%\s*(?:[packet loss|loss])",
+            output,
+            re.IGNORECASE
+        )
+
         if packet_loss:
-            print(f"{C.DIM}Packet loss:{C.END} {C.RED}{packet_loss.group(1)}%{C.END}")
+            loss = float(packet_loss.group(1))
+            color = C.GREEN if loss == 0 else C.RED
+            
+            print(
+                f"{C.DIM}Packet loss:{C.END}" 
+                f"{color}{loss}%{C.END}"
+            )
+        
+        # Linux RTT format = min/avg/max/mdev
+        # Windows RTT format = minimum/Maximum/Average
+        rtt = re.search(
+            r"(?:min/avg/max/(?:mdev|stddev)|"
+            r"Minimum\s*=\s*\d+\s*ms,\s*"
+            r"Maximum\s*=\s*\d+\s*ms,\s*"
+            r"Average)\s*[=:]\s*"
+            r"([\d.]+)[^\d]+([\d.]+)[^\d]+([\d.]+)",
+            output,
+            re.IGNORECASE
+        )
 
-        # Extract round-trip times
-        rtt = re.search(r"min/avg/max/\w+ = (\d+\.\d+)/(\d+\.\d+)/(\d+\.\d+)", output)
         if rtt:
-            print(f"{C.DIM}Min/Avg/Max RTT: {C.END}{C.GREEN}{rtt.group(1)}/{rtt.group(2)}/{rtt.group(3)} ms{C.END}")
-        return True
-    except:
+            print(
+                f"{C.DIM}Min/Avg/Max RTT: {C.END}"
+                f"{C.GREEN}"
+                f"{rtt.group(1)}/"
+                f"{rtt.group(2)}/"
+                f"{rtt.group(3)} ms"
+                f"{C.END}"
+            )
+
+        if result.returncode == 0:
+            print(f"{C.GREEN}[+] Host is reachable. {C.END}")
+            return True
+        print(f"{C.RED}[-] Host is unreachable or not responding. {C.END}")
         return False
 
+    except subprocess.TimeoutExpired:
+        print(f"{C.RED}[!] Ping timed out. {C.END}")
+        return False
+
+    except FileNotFoundError:
+        print(f"{C.RED}[!] Ping utility not found on this system.{C.END}")
+        return False
+
+    except OSError as err:
+        print(f"{C.RED}[!] Ping error: {e}{C.END}")
+        return False
         
 
 async def probe_tcp(
@@ -1845,7 +1902,7 @@ def main() -> int:
     duration = time.monotonic() - state.started
 
     write_reports(args, ip, state, started, duration)
-    
+
     if args.ping:
         ping_ip(args.ip)
 
