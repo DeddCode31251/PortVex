@@ -249,6 +249,7 @@ def build_parser () -> argparse.ArgumentParser:
             "   portvex.py -i 10.10.10.5 --mode common\n"
             "   portvex.py -i 10.10.10.5 -p 20,80,8000-8100\n"
             "   portvex.py -i target.htb --mode full -w 1000 -t 1\n"
+            "   portvex.py -i 10.10.10.5 --ping\n"
             "   portvex.py -i 10.10.10.5 --scan-type udp --mode full --html index.html\n"
             "   portvex.py -i 10.10.10.5 --scan-type tcp --mode common --workers auto "
             "   portvex.py -i 10.10.10.5 --mode full -q | cut -d: -f2 | paste -sd,\n"
