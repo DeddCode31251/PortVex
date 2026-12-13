@@ -21,6 +21,8 @@ import re
 import ssl
 import csv
 import html
+import subprocess
+import re
 
 from dataclasses import asdict, dataclass
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -357,6 +359,12 @@ def build_parser () -> argparse.ArgumentParser:
         metavar="FILE",
         help="export scan results as an HTML report"
     )
+    
+    p.add_argument(
+        '--ping',
+        default=None,
+        help="Used to bing connection for ip address"
+    )
 
     return p
 
@@ -407,6 +415,30 @@ def apply_scan_profile(args):
         args.workers = defaults["workers"]
     if not args.no_banner and defaults["no_banner"]:
         args.no_banner = True
+
+async def ping_ip(ip):
+    """ Ping ip addresses """
+    if args.ip is None:
+        return print(f" {C.RED} Ip is required (use -i to assign it) {C.END}")
+    
+    try:
+        output = subprocess.check_output(["ping","-c","4"]).decode()
+
+        # Extract packet loss percentage
+        packet_loss = re.search(r"(\d+)% packet loss", output)
+        if packet_loss:
+            print(f"{C.DIM}Packet loss:{C.END} {C.RED}{packet_loss.group(1)}%{C.END}")
+
+        # Extract round-trip times
+        rtt = re.search(r"min/avg/max/\w+ = (\d+\.\d+)/(\d+\.\d+)/(\d+\.\d+)", output)
+        if rtt:
+            print(f"{C.DIM}Min/Avg/Max RTT: {C.END}{C.GREEN}{rtt.group(1)}/{rtt.group(2)}/{rtt.group(3)} ms{C.END}")
+        return True
+    except:
+        return False
+
+        
+
 async def probe_tcp(
     host: str,
     port: int,
@@ -1813,6 +1845,9 @@ def main() -> int:
     duration = time.monotonic() - state.started
 
     write_reports(args, ip, state, started, duration)
+    
+    if args.ping:
+        ping_ip(args.ip)
 
     if args.quiet:
         return 0
