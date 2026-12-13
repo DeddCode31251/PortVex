@@ -416,7 +416,7 @@ def apply_scan_profile(args):
     if not args.no_banner and defaults["no_banner"]:
         args.no_banner = True
 
-async def ping_ip(ip: str,count: int = 4, timeout: int = 10) -> bool:
+def ping_ip(ip: str,count: int = 4, timeout: int = 10) -> bool:
     """ Ping ip addresses IPv4/IPv6 or hostname"""
     if not ip:
         print(f" {C.RED}[x] Ip is required (use -i to assign it) {C.END}")
@@ -451,7 +451,7 @@ async def ping_ip(ip: str,count: int = 4, timeout: int = 10) -> bool:
             color = C.GREEN if loss == 0 else C.RED
             
             print(
-                f"{C.DIM}Packet loss:{C.END}" 
+                f"{C.DIM}Packet loss: {C.END}" 
                 f"{color}{loss}%{C.END}"
             )
         
