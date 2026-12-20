@@ -2,8 +2,7 @@ import re
 import sys
 import os
 
-
-__version__ = "2.5.0"
+from config import __version__
 
 # #~[Static Data]~#
 SERVICE_MAP = {
