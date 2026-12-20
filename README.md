@@ -194,6 +194,7 @@ If you downloaded the binary, replace `python3 src/portvex.py` with `./portvex`.
 | `--csv FILE` | Export results as a CSV report |
 | `--html FILE` | Export results as an HTML report |
 | `--version` | Display the current version |
+| `--ping` | To ping ip address or host |
 
 For exact default values and available profiles, use:
 
