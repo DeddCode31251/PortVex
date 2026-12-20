@@ -176,7 +176,7 @@ Banner = rf"""{C.RED}
 | _ \___ _ _ _| |_ \ \   / /____ __
 |  _/ _ \ '_|_  _|  \ \ / / -_) \ /
 |_| \___/_|   |_|    \_/ \___/_\_\  v{__version__}
- {C.END}{C.YELLOW} async TCP recon - use only on authorised
+ {C.END}{C.YELLOW} async TCP/UDP recon - use only on authorised
  targets{C.END}
 """
 
