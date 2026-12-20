@@ -30,9 +30,10 @@ from datetime import datetime, timezone
 
 # #~[Import Functions]~#
 
-from parse_ports import parse_ports
-import identification
 from build_parser import build_parser
+from parse_ports import parse_ports
+from identification import *
+from config import __version__
 
 
 def emit(msg: str) -> None:
