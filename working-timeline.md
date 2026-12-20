@@ -1,8 +1,8 @@
 # Working Timeline
 
 ```python
-Official_Total_by_hackatime= 13:36h
-Actual_Total= 15:03h
+Official_Total_by_hackatime= 14:11h
+Actual_Total= 15:38h
 ```
 
 14/11/2026: 35m (Not verified with hackatime because of conflicts between projects)
@@ -64,3 +64,17 @@ Actual_Total= 15:03h
 12/12/2026: 0
 
 13/12/2026: 40m
+
+14/12/2026: 0
+
+15/12/2026: 0
+
+16/12/2026: 0
+
+17/12/2026: 0
+
+18/12/2026: 0
+
+19/12/2026: 0
+
+20/12/2026: 35m
