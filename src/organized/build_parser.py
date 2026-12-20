@@ -1,6 +1,8 @@
 import argparse
-import parse_ports
-import identification
+
+from parse_ports import parse_ports
+from identification import COMMON_PORTS
+from config import __version__
 
 def build_parser () -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
